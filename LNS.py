@@ -96,7 +96,7 @@ def get_ca_neighbours(changes: Iterable[Modification], fixed_changes: Iterable[M
 
 def greedy_repair(current_candidate: Solution, fixed_changes: Iterable[Modification],
                   instance: Instance, modification_manager: HeuristicModifications, timer: Timer,
-                  n_range=range(3, 10), enforce_fixed_changes: bool = True):
+                  n_range=range(3, 10), enforce_fixed_changes: bool = True, config: dict = None):
     if current_candidate.objective[0] == 0:
         return current_candidate
     if enforce_fixed_changes:
@@ -185,9 +185,9 @@ def add_new_scheme_constraint(changes: Iterable[Modification], common_current: l
 
 
 def new_scheme(current_candidate: Solution, fixed_changes: Iterable[Modification], instance: Instance,
-               modification_manager: HeuristicModifications, timer: Timer, h=0.5):
+               modification_manager: HeuristicModifications, timer: Timer, h=0.5, config: dict = None):
     foil_route = instance.foil_route
-    d = random.randint(3, 6)
+    d = random.randint(config['population_size_min'], config['population_size_max'])
     history: dict[Modification, tuple[Edge, ...]] = dict()
     deleted = []
     for _ in range(d):
@@ -341,12 +341,14 @@ def _repair_and_update(
         full_instance_data: FullInstanceData,
         mod_mgr: HeuristicModifications,
         timer: Timer,
+        config: dict = None,
 ) -> tuple[Solution, Solution]:
     best = update_best(current, best, full_instance_data, timer)
     if timer.out():
         return current, best
-    current = greedy_repair(current, fixed_changes, full_instance_data.instance, mod_mgr, timer, range(3, 10),
-                            random.random() < 0.2)
+    current = greedy_repair(current, fixed_changes, full_instance_data.instance, mod_mgr, timer,
+                            n_range=range(config['repair_candidates_min'], config['repair_candidates_max'] + 1),
+                            enforce_fixed_changes=random.random() < config['repair_probability'], config=config)
     best = update_best(current, best, full_instance_data, timer)
     if timer.out():
         return current, best
@@ -355,52 +357,52 @@ def _repair_and_update(
 
 def clean_up_construct(current_candidate: Solution, best_candidate: Solution, fixed_changes: Iterable[Modification],
                        full_instance_data: FullInstanceData, modification_manager: HeuristicModifications,
-                       timer: Timer):
+                       timer: Timer, config: dict = None):
     current_candidate = clean_up(current_candidate, [], full_instance_data.instance, timer)
     return _repair_and_update(current_candidate, best_candidate, fixed_changes, full_instance_data,
-                              modification_manager, timer)
+                              modification_manager, timer, config)
 
 
 def clean_up2_construct(current_candidate: Solution, best_candidate: Solution, fixed_changes: Iterable[Modification],
                         full_instance_data: FullInstanceData, modification_manager: HeuristicModifications,
-                        timer: Timer):
+                        timer: Timer, config: dict = None):
     current_candidate = clean_up2(current_candidate, full_instance_data.instance, timer)
     return _repair_and_update(current_candidate, best_candidate, fixed_changes, full_instance_data,
-                              modification_manager, timer)
+                              modification_manager, timer, config)
 
 
 def pop_based_construct(current_candidate: Solution, best_candidate: Solution, fixed_changes: Iterable[Modification],
                         full_instance_data: FullInstanceData, modification_manager: HeuristicModifications,
                         timer: Timer,
-                        pop_based_threshold: float):
+                        config: dict = None):
     current_candidate = new_scheme(current_candidate, fixed_changes, full_instance_data.instance, modification_manager,
                                    timer,
-                                   h=pop_based_threshold)
+                                   h=config['population_threshold'], config=config)
     return _repair_and_update(current_candidate, best_candidate, fixed_changes, full_instance_data,
-                              modification_manager, timer)
+                              modification_manager, timer, config)
 
 
 def destruct_construct(current_candidate: Solution, best_candidate: Solution, fixed_changes: Iterable[Modification],
                        full_instance_data: FullInstanceData, modification_manager: HeuristicModifications, timer: Timer,
-                       pop_based_threshold: float = None):
-    x = max(0.1, random.random() * 0.3)
+                       config: dict = None):
+    x = max(config['destroy_percentage_min'], random.random() * config['destroy_percentage_max'])
     d = math.ceil(x * len(current_candidate.encoding))
     current_candidate = destruction(current_candidate, [], full_instance_data.instance, modification_manager, timer,
                                     d=d)
     return _repair_and_update(current_candidate, best_candidate, fixed_changes, full_instance_data,
-                              modification_manager, timer)
+                              modification_manager, timer, config)
 
 
 def ls_destruct_construct(current_candidate: Solution, best_candidate: Solution, fixed_changes: Iterable[Modification],
                           full_instance_data: FullInstanceData, modification_manager: HeuristicModifications,
                           timer: Timer,
-                          pop_based_threshold: float = None):
-    x = max(0.1, random.random() * 0.3)
+                          config: dict = None):
+    x = max(config['destroy_percentage_min'], random.random() * config['destroy_percentage_max'])
     d = math.ceil(x * len(current_candidate.encoding))
     current_candidate = ls_destruction(current_candidate, full_instance_data.instance, modification_manager, timer,
                                        destruct=d)
     return _repair_and_update(current_candidate, best_candidate, fixed_changes, full_instance_data,
-                              modification_manager, timer)
+                              modification_manager, timer, config)
 
 
 def ls_destruction(current_candidate: Solution, instance: Instance, modification_manager: HeuristicModifications,
@@ -433,12 +435,25 @@ def LNS(full_instance_data: FullInstanceData, timer: Timer, destroy_operators: l
         preprocess_operators: list[Callable],
         global_best_seed: Solution | None, incumbent_seed: Solution | None, local_best_seed: Solution | None,
         pop_based_threshold=None,
+        config: dict = None,
         verbose: bool = False):
+    if config is None:
+        config = {
+            'destroy_percentage_min': 0.1,
+            'destroy_percentage_max': 0.3,
+            'repair_probability': 0.2,
+            'repair_candidates_min': 3,
+            'repair_candidates_max': 10,
+            'population_size_min': 3,
+            'population_size_max': 6,
+            'population_threshold': 0.5,
+            'repair_loop_condition': 0,
+        }
     instance = full_instance_data.instance
     user_model = instance.user_model
     if pop_based_threshold is None:
         if pop_based_construct in destroy_operators:
-            pop_based_threshold = random.sample([0.0, 0.5, 1.0], k=1)[0]
+            pop_based_threshold = config['population_threshold']
     modification_manager = HeuristicModifications(instance.graph, user_model.minimum_width,
                                                   user_model.maximum_height, user_model.path_preference)
     fixed_changes = tuple(make_foil_feasible(instance))
@@ -468,14 +483,14 @@ def LNS(full_instance_data: FullInstanceData, timer: Timer, destroy_operators: l
         current_candidate, best_candidate = preprocess_op(copy(current_candidate), best_candidate,
                                                           fixed_changes, full_instance_data,
                                                           modification_manager,
-                                                          timer)
+                                                          timer, config)
         if timer.out():
             break
         current_candidate, best_candidate = destroy_op(copy(current_candidate), best_candidate,
                                                        fixed_changes, full_instance_data,
                                                        modification_manager,
                                                        timer,
-                                                       pop_based_threshold=pop_based_threshold)
+                                                       config)
     best_candidate = fallback(best_candidate, fixed_changes, full_instance_data, modification_manager, timer)
     return {'candidate': copy(best_candidate), 'current': copy(current_candidate),
             'time_to_best': timer.get_time_to_best()}
