@@ -5,17 +5,16 @@ route becomes (near-)optimal under a user model.
 
 ## Dependencies
 
-> ⚠️ **Note:** The versions listed below are only compatible with **Python 3.12**.  
+> ⚠️ **Note:** The versions listed below are only compatible with **Python 3.12**.
 > The code is expected to work with up-to-date versions of these libraries as well, including under **Python 3.13**, but
 > compatibility is not guaranteed.
 
-- geopandas==0.13.2
-- fiona==1.9.6
-- momepy>=0.8.1
-- networkx==3.1
-- numpy==1.26.4
-- pandas==2.0.3
-- shapely==2.0.6
+- geopandas>=1.1.3
+- momepy>=0.11.0
+- networkx>=3.6.1
+- numpy>=2.4.2
+- pandas>=3.0.1
+- shapely>=2.1.2
 
 Install with:
 

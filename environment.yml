@@ -2,12 +2,11 @@ name: graph-optimization
 channels:
   - conda-forge
 dependencies:
-  - python=3.11
-  - geopandas=0.13.2
-  - fiona=1.9.6
-  - momepy>=0.8.1,<0.11.0
-  - networkx=3.1
-  - numpy=1.26.4
-  - pandas=2.0.3
-  - shapely=2.0.6
-  - optuna
+  - python=3.14
+  - geopandas>=1.1.3
+  - momepy>=0.11.0
+  - networkx>=3.6.1
+  - numpy>=2.4.2
+  - pandas>=3.0.1
+  - shapely>=2.1.2
+  - optuna>=4.7.0
