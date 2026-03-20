@@ -277,3 +277,18 @@ DR was run 10 times per instance, achieving a BKS value in each run.
 | nwmkt_t_2_4 | 1 | 1 | 5.4 |
 | nwmkt_t_2_5 | 1 | 1 | 4.0 |
 | avg.        | - | - | 17.8 |
+
+## Ablation Study
+
+To test the importance of each operator in the DR heuristic, we ran an ablation study on all instances disabling one operator at a time. The results are summarized below:
+
+| Excluded operator | Avg. rel. time to best|
+| :--- | :---: |
+| none | 1.65 |
+| destruct_construct    | 1.74 |
+| clean_up2_construct   | 1.82 |
+| clean_up_construct    | 1.87 |
+| ls_destruct_construct | 1.87 |
+| pop_based_construct   | 3.11 |
+
+The second column shows the average relative time to best solution across all instances and 5 runs, normalized by the minimum time taken. The results indicate that all the operators contribute to the performance of the DR heuristic, with the pop-based construction operator having the most significant impact on solution quality and convergence speed.
